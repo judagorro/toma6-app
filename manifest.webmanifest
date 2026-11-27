@@ -2,7 +2,7 @@
   "name": "Toma 6",
   "short_name": "Toma 6",
   "lang": "es",
-  "id": "./",
+  "id": "/toma6-app/",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
