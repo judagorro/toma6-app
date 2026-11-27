@@ -100,6 +100,11 @@ button.line{padding:3px 0;color:inherit}
 table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;margin-bottom:14px}
 th,td{padding:5px 6px;border-bottom:1px solid rgb(0 0 0/.18);text-align:right;white-space:nowrap}
 th:first-child,td:first-child{text-align:left}
+.opts{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:14px 0}
+#panel .opts button{display:flex;flex-direction:column;align-items:center;border-radius:16px;padding:12px 4px;background:linear-gradient(var(--gold),var(--gold2));border-color:#ffe3a0;color:var(--ink);box-shadow:0 4px 0 #8a5a08}
+.opts b{font:800 34px/1 var(--display)}
+#panel #cancel{color:var(--ink);background:transparent;border-color:var(--wood1)}
+@media (max-width:480px){#panel{padding:14px 10px}th,td{padding:4px 3px;font-size:12px}}
 details{color:var(--soft)}summary{cursor:pointer;font-weight:800}
 @media (max-width:700px){
   :root{--w:calc((100vw - 92px)/8.7)}
@@ -166,7 +171,7 @@ body{margin:0;min-height:100vh;min-height:100dvh;-webkit-tap-highlight-color:tra
       <li>Si tu carta es menor que los 4 finales, eliges una fila, te la comes y pones tu carta en su lugar.</li>
       <li>Al comerte una fila sumas todos los ratones de sus cartas.</li>
       <li>Hay 66 cartas de 1 ratón, 20 de 2, 10 de 3, 5 de 4, 2 de 7 y 1 de 10. Se reparten al azar entre los números en cada partida nueva.</li>
-      <li>Son 5 rondas. Pierde quien termine con más ratones.</li>
+      <li>Eliges jugar 3, 5 u 8 rondas. Pierde quien termine con más ratones.</li>
     </ul>
   </details>
 </main>
@@ -174,7 +179,7 @@ body{margin:0;min-height:100vh;min-height:100dvh;-webkit-tap-highlight-color:tra
 
 <script>
 /*ENGINE*/
-const ROUNDS=5, NAMES=['Tú','Ana','Bruno','Carla'];
+const ROUND_OPTIONS=[3,5,8], NAMES=['Tú','Ana','Bruno','Carla'];
 const DECK_MICE=[[10,1],[7,2],[4,5],[3,10],[2,20],[1,66]];
 function shuffle(a,r){for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 // mice[carta] = ratones de esa carta (índice 0 sin usar)
@@ -234,14 +239,22 @@ function face(c,tag='div',attrs='',cls=''){
 }
 const back=(extra='')=>`<div class="back" ${extra}>${icon}</div>`;
 
-function newGame(){
+function newGame(rounds){
   run++;
   document.querySelectorAll('.pop').forEach(e=>e.remove());
-  G={round:0,history:[],total:[0,0,0,0],mice:assignMice(Math.random)};
+  G={rounds,round:0,history:[],total:[0,0,0,0],mice:assignMice(Math.random)};
   startRound();
 }
+// pantalla para empezar una partida y elegir su duración
+function chooseRounds(canCancel){
+  $('panel').innerHTML=`<h2>Nueva partida</h2><p>¿Cuántas rondas quieres jugar?</p><div class="opts">${ROUND_OPTIONS.map(n=>`<button data-rounds="${n}" aria-label="${n} rondas"><b>${n}</b>rondas</button>`).join('')}</div>${canCancel?'<p>La partida actual se pierde si eliges una opción.</p><button id="cancel">Seguir jugando</button>':''}`;
+  $('overlay').hidden=false;
+  $('panel').querySelectorAll('[data-rounds]').forEach(b=>b.onclick=()=>newGame(+b.dataset.rounds));
+  if(canCancel)$('cancel').onclick=()=>{if(G.ended)summary();else $('overlay').hidden=true};
+  $('panel').querySelector(canCancel?'#cancel':'[data-rounds="5"]').focus({preventScroll:true});
+}
 function startRound(){
-  Object.assign(G,deal(Math.random),{round:G.round+1,taken:[0,0,0,0],seen:[],played:[null,null,null,null],shown:false,flipping:false,selected:null,busy:false,choose:null,active:-1,hit:-1});
+  Object.assign(G,deal(Math.random),{ended:false,round:G.round+1,taken:[0,0,0,0],seen:[],played:[null,null,null,null],shown:false,flipping:false,selected:null,busy:false,choose:null,active:-1,hit:-1});
   G.rows.forEach(r=>G.seen.push(r[0]));
   $('overlay').hidden=true;
   say('Elige una de tus cartas.');
@@ -249,13 +262,15 @@ function startRound(){
   if(!reduced)document.querySelectorAll('#hand .card,.fan>*').forEach((e,i)=>e.animate([{opacity:0,translate:'0 -30px'},{opacity:1,translate:'0 0'}],{duration:300,delay:(i%10)*60,fill:'backwards'}));
 }
 const KEY='toma6-partida';
-const SAVED=['round','history','total','mice','hands','rows','taken','seen'];
+const SAVED=['rounds','round','history','total','mice','hands','rows','taken','seen'];
 function save(ended){try{localStorage.setItem(KEY,JSON.stringify({ended,...Object.fromEntries(SAVED.map(k=>[k,G[k]]))}))}catch(e){}}
 function restore(){
   try{
     const d=JSON.parse(localStorage.getItem(KEY));
     if(!d||d.mice.length!==105||d.hands.length!==4||d.rows.length!==4)return false;
-    G={...Object.fromEntries(SAVED.map(k=>[k,d[k]])),played:[null,null,null,null],shown:false,flipping:false,selected:null,busy:!!d.ended,choose:null,active:-1,hit:-1};
+    G={...Object.fromEntries(SAVED.map(k=>[k,d[k]])),played:[null,null,null,null],shown:false,flipping:false,selected:null,busy:!!d.ended,ended:!!d.ended,choose:null,active:-1,hit:-1};
+    // las partidas guardadas antes eran siempre de 5 rondas
+    if(!ROUND_OPTIONS.includes(G.rounds))G.rounds=5;
     render();
     if(d.ended)summary();else say('Seguimos donde quedaste. Elige una carta.');
     return true;
@@ -273,7 +288,7 @@ function plate(p){
   return `<div class="plate"><span class="name">${NAMES[p]}</span><span class="score" aria-label="${ratones(n)}">${icon}${n}</span><span class="delta">+${G.taken[p]}<span class="long"> en la ronda</span></span></div>`;
 }
 function render(){
-  $('round').textContent=`Ronda ${G.round} de ${ROUNDS}`;
+  $('round').textContent=`Ronda ${G.round} de ${G.rounds}`;
   for(let p=0;p<4;p++)$('s'+p).classList.toggle('active',G.active===p);
   for(let p=1;p<4;p++){
     const n=G.hands[p].length,mid=(n-1)/2;
@@ -361,10 +376,10 @@ function names(list){const a=list.map(p=>NAMES[p]);return a.length>1?a.slice(0,-
 function endRound(){
   G.history.push(G.taken.slice());
   G.taken.forEach((n,p)=>G.total[p]+=n);G.taken=[0,0,0,0];
-  save(true);summary();
+  G.ended=true;save(true);summary();
 }
 function summary(){
-  const final=G.round===ROUNDS,max=Math.max(...G.total),min=Math.min(...G.total);
+  const final=G.round===G.rounds,max=Math.max(...G.total),min=Math.min(...G.total);
   const lose=[0,1,2,3].filter(p=>G.total[p]===max),win=[0,1,2,3].filter(p=>G.total[p]===min);
   let title=`Fin de la ronda ${G.round}`,note='Todas las cartas vuelven a la baraja.';
   if(final){
@@ -376,7 +391,7 @@ function summary(){
   render();say(title+'.');
   $('panel').innerHTML=`<h2>${title}</h2><p>${note}</p><div class="scroll"><table><thead><tr><th>Ratones</th>${head}<th>Total</th></tr></thead><tbody>${body}</tbody></table></div><button class="primary" id="next">${final?'Jugar otra partida':'Repartir ronda '+(G.round+1)}</button>`;
   $('overlay').hidden=false;
-  $('next').onclick=final?newGame:startRound;
+  $('next').onclick=final?()=>chooseRounds(true):startRound;
   $('next').focus({preventScroll:true});
 }
 $('hand').addEventListener('click',e=>{
@@ -388,13 +403,8 @@ $('hand').addEventListener('click',e=>{
 });
 $('mid').addEventListener('click',e=>{const l=e.target.closest('.line');if(l&&G.choose){const ok=G.choose;G.choose=null;ok(+l.dataset.row)}});
 $('play').onclick=playTurn;
-let armed=0;
-$('restart').onclick=()=>{
-  const b=$('restart');
-  if(!armed){b.textContent='¿Seguro?';armed=setTimeout(()=>{armed=0;b.textContent='Nueva'},3000);return}
-  clearTimeout(armed);armed=0;b.textContent='Nueva';newGame();
-};
-if(!restore())newGame();
+$('restart').onclick=()=>chooseRounds(true);
+if(!restore()){newGame(5);chooseRounds(false)}
 
 // ---- instalación y modo sin conexión ----
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
