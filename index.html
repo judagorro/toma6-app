@@ -1,0 +1,409 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1a110d">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Toma 6">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>Simulador Toma 6</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@600;800&display=swap">
+<style>
+/* Mesa de nogal con paño verde: Bruno enfrente, Ana a la izquierda, Carla a la derecha, yo abajo. Un solo aspecto nocturno. */
+:root{
+  color-scheme:dark;
+  --bg:#1a110d; --wood1:#6b4026; --wood2:#4a2a18; --felt1:#1f6f57; --felt2:#0f4436;
+  --cream:#fff8e8; --cream2:#f3e6c6; --ink:#2a1b12; --text:#fdf3dd; --soft:#bcd8c8; --gold:#ffc94d; --gold2:#d9961a; --danger:#ff7a63; --shade:rgb(0 0 0/.32);
+  --w:clamp(36px,min(calc((100vw - 190px)/10.2),calc((100vh - 270px)/8.5)),80px);
+  --display:'Baloo 2',system-ui,sans-serif; --body:'Nunito',system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+body{background:radial-gradient(circle at 50% 0,#3a2317,var(--bg) 70%) var(--bg);color:var(--text);font:600 14px/1.4 var(--body);
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:10px 20px}
+main{max-width:1180px;margin:0 auto;display:flex;flex-direction:column;gap:8px}
+header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+h1{font:800 26px/1 var(--display);margin:0;color:var(--gold);text-shadow:0 3px 0 rgb(0 0 0/.35)}
+#round{background:var(--shade);border-radius:99px;padding:4px 14px;font-weight:800;font-variant-numeric:tabular-nums}
+button{font:800 14px var(--body);cursor:pointer;touch-action:manipulation;color:var(--text);background:var(--shade);border:2px solid rgb(255 255 255/.22);border-radius:99px;padding:6px 16px}
+button:hover:not(:disabled){border-color:var(--gold)}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+button:disabled{cursor:default}
+button.primary{background:linear-gradient(var(--gold),var(--gold2));border-color:#ffe3a0;color:var(--ink);box-shadow:0 3px 0 #8a5a08}
+button.primary:disabled{opacity:.4;box-shadow:none}
+
+#board{display:grid;grid-template-columns:minmax(var(--w),calc(var(--w)*1.7)) minmax(0,1fr) minmax(var(--w),calc(var(--w)*1.7));grid-template-areas:"top top top" "left mid right" "me me me";gap:8px;
+  padding:10px;border-radius:34px;border:10px solid var(--wood1);outline:3px solid var(--wood2);
+  background:radial-gradient(ellipse at 50% 45%,var(--felt1),var(--felt2) 85%);box-shadow:inset 0 0 40px rgb(0 0 0/.45),0 14px 34px rgb(0 0 0/.5)}
+.seat{display:flex;align-items:center;justify-content:center;gap:10px;min-width:0}
+#s2{grid-area:top}#s1{grid-area:left;flex-direction:column}#s3{grid-area:right;flex-direction:column}
+#s0{grid-area:me;flex-wrap:wrap}
+.plate{display:flex;flex-direction:column;align-items:center;gap:1px;background:var(--shade);border:2px solid transparent;border-radius:14px;padding:5px 6px;min-width:0;width:calc(var(--w)*1.35);max-width:100%;text-align:center}
+.seat.active .plate{border-color:var(--gold);box-shadow:0 0 16px var(--gold)}
+.name{font:800 15px/1.1 var(--display)}
+.score{display:flex;align-items:center;gap:3px;font:800 20px/1 var(--display);color:var(--gold);font-variant-numeric:tabular-nums}
+.score svg{width:18px;height:18px}
+.delta{font-size:11px;color:var(--soft);white-space:nowrap}
+
+.slot,.card,.back{width:var(--cw,var(--w));height:calc(var(--cw,var(--w))*1.42);flex:none;border-radius:calc(var(--cw,var(--w))*.13)}
+.slot{border:2px dashed rgb(255 255 255/.2)}
+.card{container-type:inline-size;position:relative;padding:0;border:0;display:block;color:var(--ink);background:linear-gradient(160deg,var(--cream),var(--cream2));
+  box-shadow:inset 0 0 0 2px var(--cream),inset 0 0 0 4px var(--c),0 2px 5px rgb(0 0 0/.45)}
+.card .num{position:absolute;top:6%;left:0;right:0;font:800 40cqw/1.1 var(--display);text-align:center;font-variant-numeric:tabular-nums}
+.card .mice{position:absolute;left:8%;right:8%;top:45%;bottom:8%;display:flex;flex-wrap:wrap;align-content:center;justify-content:center;color:var(--c)}
+.card .mice svg{width:var(--m);height:var(--m)}
+.m1{--c:#5f7488;--m:56cqw}.m2{--c:#1f8a5f;--m:39cqw}.m3{--c:#c77d0a;--m:28cqw}.m4{--c:#cc4a30;--m:33cqw}.m7{--c:#7c3fb0;--m:20cqw}.m10{--c:#a3122f;--m:16.5cqw}
+.card.m4 .mice{left:14%;right:14%}
+.card.m7,.card.m10{background:linear-gradient(160deg,#fff3c4,#f6cf6a)}
+.back{border:0;position:relative;background:radial-gradient(circle,var(--gold) 0 2px,transparent 3px) 0 0/10px 10px,linear-gradient(150deg,#b0473a,#6e2420);box-shadow:inset 0 0 0 3px var(--cream),0 2px 4px rgb(0 0 0/.45)}
+.back svg{position:absolute;inset:0;margin:auto;width:62%;height:62%;color:var(--cream)}
+
+.fan{display:flex;--cw:calc(var(--w)*.7)}
+#s2 .fan .back{margin-left:calc(var(--cw)*-.2)}#s2 .fan .back:first-child{margin-left:0}
+#s2 .fan .back{transform:rotate(calc((var(--i) - var(--mid))*-2.5deg));}
+#s1 .fan,#s3 .fan{flex-direction:column;align-items:center;width:100%}
+.side{width:calc(var(--cw)*1.42);height:var(--cw);position:relative;flex:none}
+.side+.side{margin-top:calc(var(--cw)*-.57)}
+.side .back{position:absolute;left:calc(var(--cw)*.21);top:calc(var(--cw)*-.21);transform:rotate(calc(90deg + (var(--i) - var(--mid))*var(--turn)))}
+#s1{--turn:2.5deg}#s3{--turn:-2.5deg}
+
+#mid{grid-area:mid;display:flex;flex-direction:column;justify-content:center;gap:6px;min-width:0}
+.line{display:flex;gap:4px;align-items:center;justify-content:center;width:100%;padding:3px 0;border-radius:14px;border:2px solid transparent;background:rgb(0 0 0/.14)}
+.sum{width:calc(var(--w)*.62);flex:none;display:flex;flex-direction:column;align-items:center;font:800 calc(var(--w)*.28)/1.1 var(--display);color:var(--soft);font-variant-numeric:tabular-nums}
+.sum svg{width:calc(var(--w)*.32);height:calc(var(--w)*.32)}
+.slot.danger{border-color:var(--danger);display:flex;align-items:center;justify-content:center;color:var(--danger);font:800 calc(var(--w)*.38) var(--display)}
+button.line{padding:3px 0;color:inherit}
+.line.choose{border-color:var(--gold);animation:glow 1s ease-in-out infinite alternate}
+.line.choose:hover{background:rgb(255 201 77/.25)}
+.line.hit{border-color:var(--danger);background:rgb(255 90 60/.3)}
+@keyframes glow{to{box-shadow:0 0 16px var(--gold)}}
+
+#status{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px;min-height:42px}
+#msg{margin:0;font-weight:800;text-align:center;background:var(--shade);border-radius:14px;padding:6px 14px;min-width:0}
+#hand{display:flex;flex-wrap:wrap;justify-content:center;gap:5px;padding-top:10px;min-width:0;min-height:calc(var(--w)*1.55 + 10px);flex:0 1 auto;--cw:calc(var(--w)*1.05)}
+#hand .card{cursor:pointer;transition:transform .15s}
+#hand .card:hover:not(:disabled){transform:translateY(-8px)}
+#hand .card[aria-pressed="true"]{transform:translateY(-10px);outline:3px solid var(--gold);outline-offset:2px}
+#hand .card:disabled{cursor:default;filter:brightness(.82)}
+.flip{animation:flip .4s ease-out}
+@keyframes flip{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+.pop{position:fixed;z-index:5;pointer-events:none;font:800 30px var(--display);color:var(--gold);text-shadow:0 2px 6px #000;white-space:nowrap;transform:translate(-50%,-50%)}
+
+#overlay{position:fixed;inset:0;z-index:20;background:rgb(10 5 2/.72);display:flex;padding:calc(env(safe-area-inset-top,0px) + 16px) 16px calc(env(safe-area-inset-bottom,0px) + 16px);overflow:auto}
+#panel{margin:auto;width:min(520px,100%);background:linear-gradient(var(--cream),var(--cream2));color:var(--ink);border:6px solid var(--wood1);border-radius:24px;padding:18px;text-align:center}
+#panel h2{font:800 26px/1.15 var(--display);margin:0 0 10px;text-wrap:balance}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;margin-bottom:14px}
+th,td{padding:5px 6px;border-bottom:1px solid rgb(0 0 0/.18);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+details{color:var(--soft)}summary{cursor:pointer;font-weight:800}
+@media (max-width:700px){
+  :root{--w:calc((100vw - 92px)/8.7)}
+  body{padding-block:8px 16px}
+  #board{grid-template-columns:var(--w) minmax(0,1fr) var(--w);gap:3px;padding:6px 3px;border-width:5px;border-radius:20px}
+  .line{gap:2px}
+  .plate{width:100%;padding:3px 1px}
+  #s0 .plate,#s2 .plate{width:76px}
+  .long{display:none}.name{font-size:12px}.score{font-size:15px}.score svg{width:13px;height:13px}.delta{font-size:9px}
+  #s2{gap:6px}
+  #hand{--cw:min(62px,calc((100vw - 80px)/5));flex-basis:100%;order:3;min-height:calc(var(--cw)*2.84 + 15px)}
+}
+@media (prefers-reduced-motion:reduce){.flip,.line.choose{animation:none}#hand .card{transition:none}}
+
+/* app instalada: ocupa la pantalla y respeta las muescas */
+html{-webkit-text-size-adjust:100%;background:#1a110d;overscroll-behavior:none}
+body{margin:0;min-height:100vh;min-height:100dvh;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;
+  padding-top:calc(env(safe-area-inset-top,0px) + 8px);padding-bottom:calc(env(safe-area-inset-bottom,0px) + 10px)}
+[hidden]{display:none!important}
+.tools{display:flex;gap:6px}
+#hint{margin:0;text-align:center;color:var(--soft)}
+@media (hover:none){#hand .card:hover:not(:disabled):not([aria-pressed="true"]){transform:none}}
+@media (max-width:700px){
+  :root{--w:min(calc((100vw - 92px)/8.7),calc((100vh - 310px)/11));--w:min(calc((100vw - 92px)/8.7),calc((100dvh - 310px)/11))}
+  main{gap:6px}header{flex-wrap:nowrap}h1{font-size:20px}#round{font-size:12px;padding:3px 9px;white-space:nowrap}
+  header button{font-size:12px;padding:5px 9px}
+  #hand{--cw:min(64px,calc((100vw - 80px)/5),8vh);--cw:min(64px,calc((100vw - 80px)/5),8dvh)}
+  #status{flex-wrap:nowrap;gap:6px}#msg{font-size:13px;flex:1}#play{white-space:nowrap}
+}
+</style>
+
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="raton" viewBox="0 0 24 24">
+    <path d="M12 18c0 5 6 5.5 8.5 3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+    <circle cx="5.6" cy="6.6" r="4.4" fill="currentColor"/><circle cx="18.4" cy="6.6" r="4.4" fill="currentColor"/>
+    <circle cx="5.6" cy="6.6" r="2.2" fill="#ffb3bd"/><circle cx="18.4" cy="6.6" r="2.2" fill="#ffb3bd"/>
+    <path d="M12 6c4.6 0 7 3.6 7 6.600C19 16 14.500 20 12 20S5 16 5 12.600C5 9.600 7.400 6 12 6z" fill="currentColor"/>
+    <circle cx="9.2" cy="12" r="1.4" fill="#fff"/><circle cx="14.8" cy="12" r="1.4" fill="#fff"/>
+    <circle cx="9.4" cy="12.2" r=".75" fill="#16100c"/><circle cx="14.6" cy="12.2" r=".75" fill="#16100c"/>
+    <circle cx="12" cy="17.4" r="1.5" fill="#ff8fa0"/>
+  </symbol>
+</svg>
+
+<main>
+  <header><h1>Toma 6</h1><span id="round"></span><span class="tools"><button id="install" class="primary" hidden>Instalar</button><button id="restart">Nueva</button></span></header>
+  <div id="board">
+    <section class="seat" id="s2"></section>
+    <section class="seat" id="s1"></section>
+    <section id="mid" aria-label="Filas de la mesa"></section>
+    <section class="seat" id="s3"></section>
+    <section class="seat" id="s0"><div id="mine"></div><div id="hand" aria-label="Tus cartas"></div><div id="myslot"></div></section>
+  </div>
+  <div id="status"><p id="msg" role="status"></p><button id="play" class="primary">Jugar carta</button></div>
+  <p id="hint" hidden>Para instalarla en iPhone: botón Compartir de Safari y luego «Añadir a pantalla de inicio».</p>
+  <details>
+    <summary>Reglas</summary>
+    <ul>
+      <li>En cada ronda se barajan las 104 cartas, cada jugador recibe 10 y la mesa empieza con 4 filas de una carta.</li>
+      <li>Todos eligen una carta boca abajo. Se voltean y se colocan de menor a mayor.</li>
+      <li>Cada carta va junto a la carta menor más cercana entre los finales de las 4 filas.</li>
+      <li>Si tu carta sería la sexta de una fila, te comes las 5 cartas y la tuya empieza la fila.</li>
+      <li>Si tu carta es menor que los 4 finales, eliges una fila, te la comes y pones tu carta en su lugar.</li>
+      <li>Al comerte una fila sumas todos los ratones de sus cartas.</li>
+      <li>Hay 66 cartas de 1 ratón, 20 de 2, 10 de 3, 5 de 4, 2 de 7 y 1 de 10. Se reparten al azar entre los números en cada partida nueva.</li>
+      <li>Son 5 rondas. Pierde quien termine con más ratones.</li>
+    </ul>
+  </details>
+</main>
+<div id="overlay" hidden><div id="panel" role="dialog" aria-modal="true"></div></div>
+
+<script>
+/*ENGINE*/
+const ROUNDS=5, NAMES=['Tú','Ana','Bruno','Carla'];
+const DECK_MICE=[[10,1],[7,2],[4,5],[3,10],[2,20],[1,66]];
+function shuffle(a,r){for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+// mice[carta] = ratones de esa carta (índice 0 sin usar)
+function assignMice(r){return [0,...shuffle(DECK_MICE.flatMap(([m,n])=>Array(n).fill(m)),r)]}
+const count=(cards,mice)=>cards.reduce((a,c)=>a+mice[c],0);
+function deal(r){
+  const deck=shuffle(Array.from({length:104},(_,i)=>i+1),r);
+  const hands=NAMES.map(()=>deck.splice(0,10).sort((a,b)=>a-b));
+  const rows=deck.splice(0,4).sort((a,b)=>a-b).map(c=>[c]);
+  return {hands,rows};
+}
+const last=row=>row[row.length-1];
+// fila donde va la carta, o -1 si es menor que todos los finales
+function target(rows,card){
+  let best=-1;
+  rows.forEach((row,i)=>{if(last(row)<card&&(best<0||last(row)>last(rows[best])))best=i});
+  return best;
+}
+// coloca la carta y devuelve las cartas que se come quien la jugó
+function place(rows,card,i,forced){
+  if(forced||rows[i].length===5){const taken=rows[i];rows[i]=[card];return taken}
+  rows[i].push(card);return [];
+}
+function cheapest(rows,mice,r){
+  const sums=rows.map(x=>count(x,mice)),min=Math.min(...sums),opts=[0,1,2,3].filter(i=>sums[i]===min);
+  return opts[Math.floor(r()*opts.length)];
+}
+// el rival solo conoce su mano, la mesa y las cartas que ya se han visto
+function botPick(hand,rows,seen,mice,r){
+  const known=new Set([...hand,...seen,...rows.flat()]);
+  const unseen=[];for(let c=1;c<=104;c++)if(!known.has(c))unseen.push(c);
+  const scored=hand.map(card=>{
+    const i=target(rows,card);let risk;
+    if(i<0)risk=Math.min(...rows.map(x=>count(x,mice)))*.9;
+    else{
+      const between=unseen.filter(c=>c>last(rows[i])&&c<card).length;
+      const p=Math.min(1,between/Math.max(1,unseen.length)*3);
+      const free=5-rows[i].length,cost=count(rows[i],mice);
+      risk=(free===0?cost*(1-p*.4):(cost+mice[card])*Math.pow(p,free))+between*.006;
+    }
+    return {card,score:risk+r()*.8};
+  });
+  scored.sort((a,b)=>a.score-b.score);
+  return scored[0].card;
+}
+/*END*/
+
+const $=id=>document.getElementById(id);
+const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let G,run=0;
+const wait=ms=>new Promise(ok=>setTimeout(ok,ms));
+const icon='<svg aria-hidden="true"><use href="#raton"/></svg>';
+const ratones=n=>n+(n===1?' ratón':' ratones');
+function face(c,tag='div',attrs='',cls=''){
+  const m=G.mice[c];
+  return `<${tag} class="card m${m} ${cls}" data-c="${c}" aria-label="Carta ${c}, ${ratones(m)}" ${tag==='div'?'role="img"':''} ${attrs}><span class="num">${c}</span><span class="mice">${icon.repeat(m)}</span></${tag}>`;
+}
+const back=(extra='')=>`<div class="back" ${extra}>${icon}</div>`;
+
+function newGame(){
+  run++;
+  document.querySelectorAll('.pop').forEach(e=>e.remove());
+  G={round:0,history:[],total:[0,0,0,0],mice:assignMice(Math.random)};
+  startRound();
+}
+function startRound(){
+  Object.assign(G,deal(Math.random),{round:G.round+1,taken:[0,0,0,0],seen:[],played:[null,null,null,null],shown:false,flipping:false,selected:null,busy:false,choose:null,active:-1,hit:-1});
+  G.rows.forEach(r=>G.seen.push(r[0]));
+  $('overlay').hidden=true;
+  say('Elige una de tus cartas.');
+  render();save(false);
+  if(!reduced)document.querySelectorAll('#hand .card,.fan>*').forEach((e,i)=>e.animate([{opacity:0,translate:'0 -30px'},{opacity:1,translate:'0 0'}],{duration:300,delay:(i%10)*60,fill:'backwards'}));
+}
+const KEY='toma6-partida';
+const SAVED=['round','history','total','mice','hands','rows','taken','seen'];
+function save(ended){try{localStorage.setItem(KEY,JSON.stringify({ended,...Object.fromEntries(SAVED.map(k=>[k,G[k]]))}))}catch(e){}}
+function restore(){
+  try{
+    const d=JSON.parse(localStorage.getItem(KEY));
+    if(!d||d.mice.length!==105||d.hands.length!==4||d.rows.length!==4)return false;
+    G={...Object.fromEntries(SAVED.map(k=>[k,d[k]])),played:[null,null,null,null],shown:false,flipping:false,selected:null,busy:!!d.ended,choose:null,active:-1,hit:-1};
+    render();
+    if(d.ended)summary();else say('Seguimos donde quedaste. Elige una carta.');
+    return true;
+  }catch(e){return false}
+}
+function say(t){$('msg').textContent=t}
+function slot(p){
+  const c=G.played[p];
+  if(c===null)return '<div class="slot"></div>';
+  if(c===0)return '<div class="slot" style="visibility:hidden"></div>';
+  return G.shown?face(c,'div','',G.flipping?'flip':''):back('aria-label="Carta boca abajo"');
+}
+function plate(p){
+  const n=G.total[p]+G.taken[p];
+  return `<div class="plate"><span class="name">${NAMES[p]}</span><span class="score" aria-label="${ratones(n)}">${icon}${n}</span><span class="delta">+${G.taken[p]}<span class="long"> en la ronda</span></span></div>`;
+}
+function render(){
+  $('round').textContent=`Ronda ${G.round} de ${ROUNDS}`;
+  for(let p=0;p<4;p++)$('s'+p).classList.toggle('active',G.active===p);
+  for(let p=1;p<4;p++){
+    const n=G.hands[p].length,mid=(n-1)/2;
+    const cards=G.hands[p].map((_,i)=>p===2?back(`style="--i:${i};--mid:${mid}"`):`<div class="side" style="--i:${i};--mid:${mid}">${back()}</div>`).join('');
+    $('s'+p).innerHTML=`${plate(p)}<div class="fan" role="img" aria-label="${NAMES[p]}: ${n} cartas boca abajo">${cards}</div>${slot(p)}`;
+  }
+  $('mine').innerHTML=plate(0);$('myslot').innerHTML=slot(0);
+  const ch=G.choose!==null,tag=ch?'button':'div';
+  $('mid').innerHTML=G.rows.map((row,i)=>{
+    let cells='';
+    for(let k=0;k<6;k++)cells+=row[k]?face(row[k]):k===5?'<div class="slot danger" title="La sexta carta se come la fila">6</div>':'<div class="slot"></div>';
+    const n=count(row,G.mice);
+    return `<${tag} class="line ${ch?'choose':''} ${G.hit===i?'hit':''}" data-row="${i}" aria-label="Fila ${i+1}: cartas ${row.join(', ')}. ${ratones(n)}"><span class="sum" title="Ratones en la fila">${icon}${n}</span>${cells}</${tag}>`;
+  }).join('');
+  $('hand').innerHTML=G.hands[0].map(c=>face(c,'button',`aria-pressed="${G.selected===c}" ${G.busy?'disabled':''}`)).join('');
+  $('play').disabled=G.busy||G.selected===null;
+}
+const cardEl=(box,c)=>document.querySelector(`#${box} .card[data-c="${c}"]`);
+function fly(el,from,ms){
+  const to=el.getBoundingClientRect();
+  if(!reduced)el.animate([{transform:`translate(${from.left-to.left}px,${from.top-to.top}px) scale(${from.width/to.width})`,transformOrigin:'0 0'},{transform:'none',transformOrigin:'0 0'}],{duration:ms,easing:'cubic-bezier(.3,.7,.3,1)'});
+}
+// las cartas comidas vuelan hacia el jugador
+function eat(i,p,n){
+  const plateBox=$('s'+p).querySelector('.plate').getBoundingClientRect();
+  const tx=plateBox.left+plateBox.width/2,ty=plateBox.top+plateBox.height/2;
+  const cards=[...$('mid').children[i].querySelectorAll('.card')];
+  const pop=document.createElement('div');pop.className='pop';pop.textContent='+'+ratones(n);
+  const lb=$('mid').children[i].getBoundingClientRect();
+  pop.style.left=(lb.left+lb.width/2)+'px';pop.style.top=(lb.top+lb.height/2)+'px';
+  document.body.appendChild(pop);setTimeout(()=>pop.remove(),1500);
+  if(reduced)return;
+  pop.animate([{scale:.5,opacity:0},{scale:1.15,opacity:1,offset:.2},{scale:1,opacity:1,offset:.8},{opacity:0,translate:'0 -30px'}],{duration:1500});
+  cards.forEach((c,k)=>{const b=c.getBoundingClientRect();c.animate([{transform:'none',opacity:1},{transform:`translate(${tx-b.left-b.width/2}px,${ty-b.top-b.height/2}px) scale(.25) rotate(25deg)`,opacity:.2}],{duration:650,delay:500+k*70,easing:'ease-in',fill:'forwards'})});
+}
+
+async function playTurn(){
+  if(G.busy||G.selected===null)return;
+  const id=run,alive=()=>id===run;
+  const mine=G.selected,start=cardEl('hand',mine).getBoundingClientRect();
+  G.busy=true;G.selected=null;
+  G.played=G.hands.map((h,p)=>p?botPick(h,G.rows,G.seen,G.mice,Math.random):mine);
+  G.hands=G.hands.map((h,p)=>h.filter(c=>c!==G.played[p]));
+  say('Todas las cartas están boca abajo…');render();
+  fly($('myslot').firstElementChild,start,350);
+  await wait(1000);if(!alive())return;
+  G.shown=true;G.flipping=true;say('¡Se voltean! Empieza la carta menor.');render();G.flipping=false;
+  G.seen.push(...G.played);
+  await wait(1300);if(!alive())return;
+  const order=[0,1,2,3].sort((a,b)=>G.played[a]-G.played[b]);
+  for(const p of order){
+    const card=G.played[p],who=NAMES[p];
+    let i=target(G.rows,card),forced=false;
+    G.active=p;
+    if(i<0){
+      forced=true;
+      if(p===0){
+        say(`Tu ${card} es menor que todas las filas. Toca la fila que te quieres comer.`);
+        i=await new Promise(ok=>{G.choose=ok;render();$('mid').firstElementChild.focus({preventScroll:true})});
+        if(!alive())return;G.choose=null;
+      }else{
+        say(`El ${card} de ${who} es menor que todas las filas. Está eligiendo una…`);render();
+        await wait(1100);if(!alive())return;
+        i=cheapest(G.rows,G.mice,Math.random);
+      }
+    }
+    if(forced||G.rows[i].length===5){
+      const n=count(G.rows[i],G.mice);
+      G.hit=i;
+      say(p?`${who} se come la fila ${i+1}: ${ratones(n)}.`:`Te comes la fila ${i+1}: ${ratones(n)}.`);
+      render();eat(i,p,n);
+      await wait(reduced?1300:1550);if(!alive())return;
+    }else say(p?`${who} pone el ${card} en la fila ${i+1}.`:`Pones el ${card} en la fila ${i+1}.`);
+    const from=(p?$('s'+p):$('myslot')).querySelector(`.card[data-c="${card}"]`).getBoundingClientRect();
+    G.taken[p]+=count(place(G.rows,card,i,forced),G.mice);
+    G.played[p]=0;G.hit=-1;render();
+    fly(cardEl('mid',card),from,500);
+    await wait(950);if(!alive())return;
+  }
+  G.played=[null,null,null,null];G.shown=false;G.active=-1;
+  if(G.hands[0].length){G.busy=false;say('Elige tu siguiente carta.');render();save(false)}
+  else endRound();
+}
+function names(list){const a=list.map(p=>NAMES[p]);return a.length>1?a.slice(0,-1).join(', ')+' y '+a[a.length-1]:a[0]}
+function endRound(){
+  G.history.push(G.taken.slice());
+  G.taken.forEach((n,p)=>G.total[p]+=n);G.taken=[0,0,0,0];
+  save(true);summary();
+}
+function summary(){
+  const final=G.round===ROUNDS,max=Math.max(...G.total),min=Math.min(...G.total);
+  const lose=[0,1,2,3].filter(p=>G.total[p]===max),win=[0,1,2,3].filter(p=>G.total[p]===min);
+  let title=`Fin de la ronda ${G.round}`,note='Todas las cartas vuelven a la baraja.';
+  if(final){
+    title=max===min?'Empate total':lose.includes(0)?(lose.length>1?`Pierdes, empatado con ${names(lose.slice(1))}`:'Perdiste la partida'):`${lose.length>1?'Pierden':'Pierde'} ${names(lose)}`;
+    note=`Menos ratones: ${names(win)} (${min}).`;
+  }
+  const head=G.history.map((_,i)=>`<th>R${i+1}</th>`).join('');
+  const body=[0,1,2,3].sort((a,b)=>G.total[a]-G.total[b]).map(p=>`<tr><td>${NAMES[p]}</td>${G.history.map(h=>`<td>${h[p]}</td>`).join('')}<td><b>${G.total[p]}</b></td></tr>`).join('');
+  render();say(title+'.');
+  $('panel').innerHTML=`<h2>${title}</h2><p>${note}</p><div class="scroll"><table><thead><tr><th>Ratones</th>${head}<th>Total</th></tr></thead><tbody>${body}</tbody></table></div><button class="primary" id="next">${final?'Jugar otra partida':'Repartir ronda '+(G.round+1)}</button>`;
+  $('overlay').hidden=false;
+  $('next').onclick=final?newGame:startRound;
+  $('next').focus({preventScroll:true});
+}
+$('hand').addEventListener('click',e=>{
+  const b=e.target.closest('.card');if(!b||G.busy)return;
+  const c=+b.dataset.c;
+  if(G.selected===c){playTurn();return}
+  G.selected=c;say(`Elegiste el ${c}. Tócala otra vez o usa «Jugar carta».`);render();
+  cardEl('hand',c).focus({preventScroll:true});
+});
+$('mid').addEventListener('click',e=>{const l=e.target.closest('.line');if(l&&G.choose){const ok=G.choose;G.choose=null;ok(+l.dataset.row)}});
+$('play').onclick=playTurn;
+let armed=0;
+$('restart').onclick=()=>{
+  const b=$('restart');
+  if(!armed){b.textContent='¿Seguro?';armed=setTimeout(()=>{armed=0;b.textContent='Nueva'},3000);return}
+  clearTimeout(armed);armed=0;b.textContent='Nueva';newGame();
+};
+if(!restore())newGame();
+
+// ---- instalación y modo sin conexión ----
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+let prompt_;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();prompt_=e;$('install').hidden=false});
+$('install').onclick=async()=>{if(!prompt_)return;prompt_.prompt();await prompt_.userChoice;prompt_=null;$('install').hidden=true};
+addEventListener('appinstalled',()=>{$('install').hidden=true});
+const ios=/iphone|ipad|ipod/i.test(navigator.userAgent),standalone=navigator.standalone||matchMedia('(display-mode: standalone)').matches;
+$('hint').hidden=!ios||standalone;
+</script>
+</body>
+</html>
